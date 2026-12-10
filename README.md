@@ -17,7 +17,6 @@
 </p>
 
 <p align="center"><sub>
-  <a href="https://qwp.qd.je/research.html">Research</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="data/runs">Raw data</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#run-it-yourself">Run it yourself</a>
 </sub></p>
@@ -45,7 +44,7 @@ No simulator results are ever published. Every number on the dashboard comes fro
 
 ## What it has found so far.
 
-*Three IBM chips (`ibm_fez`, `ibm_kingston`, `ibm_marrakesh`), October to December 2026. The [research page](https://qwp.qd.je/research.html) recomputes all of this after every run.*
+*Three IBM chips (`ibm_fez`, `ibm_kingston`, `ibm_marrakesh`), October to December 2026. The [dashboard](https://qwp.qd.je) recomputes all of this after every run.*
 
 - **The datasheet is right about the typical qubit and wrong about the tail.** Median measured readout error stays within about 7% of IBM’s figure, yet in every run a sizeable share of qubits differs significantly at the time of measurement.
 - **IBM’s gate figures hold up.** Randomized benchmarking lands at roughly 1.2× (single-qubit) and 1.4× (two-qubit) the published values.
@@ -113,7 +112,7 @@ src/qpu_weather/
   experiment.py    one complete run
   aggregate.py     dashboard data
 scripts/research.py  the research analyses behind the paper
-docs/                dashboard and research page (GitHub Pages)
+docs/                dashboard (GitHub Pages)
 data/runs/           every real run, as JSON
 ```
 
