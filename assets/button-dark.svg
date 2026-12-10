@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" width="300" height="64" role="img" aria-label="Open the live report">
+<style>text{font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Inter, Arial, sans-serif;} .b{animation:in .9s cubic-bezier(.22,1,.36,1) .3s both;} .ar{animation:nudge 2.4s cubic-bezier(.65,0,.35,1) 1.4s infinite;}
+@keyframes in{from{opacity:0;transform:translateY(8px)}} @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.b,.ar{animation:none}}</style>
+<g class="b"><rect x="2" y="6" width="296" height="52" rx="26" fill="#2997ff"/>
+<text x="142.0" y="38.0" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="500">Open the live report</text>
+<g class="ar"><path d="M238.0 27.0 l5 5 -5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>

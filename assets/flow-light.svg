@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-label="How a run works: calibrate, choose, benchmark, report">
+<style>text{font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Inter, Arial, sans-serif;} .c{opacity:0;animation:rise 1s cubic-bezier(.22,1,.36,1) forwards;}
+.hl{opacity:0;animation:glow 3.6s ease-in-out infinite;}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes glow{0%,100%{opacity:0}12%,22%{opacity:1}38%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.c{animation:none;opacity:1}.hl{display:none}}</style>
+<rect width="1280" height="300" fill="#fbfbfd"/><g class="c" style="animation-delay:0.20s"><rect x="65.0" y="70" width="262" height="160" rx="22" fill="#ffffff" stroke="#d2d2d7"/>
+<rect x="65.0" y="70" width="262" height="160" rx="22" fill="none" stroke="#0071e3" stroke-width="1.5" class="hl" style="animation-delay:1.60s"/>
+<text x="91.0" y="112" fill="#6e6e73" font-size="14" font-weight="600">01</text>
+<text x="91.0" y="150" fill="#1d1d1f" font-size="26" font-weight="700" letter-spacing="-.5">Calibrate</text><text x="91.0" y="184" fill="#6e6e73" font-size="15">All 156 qubits and every</text><text x="91.0" y="206" fill="#6e6e73" font-size="15">coupling, measured.</text></g><path d="M341.0 143 l6 7 -6 7" fill="none" stroke="#6e6e73" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="c" style="animation-delay:0.35s"/><g class="c" style="animation-delay:0.45s"><rect x="361.0" y="70" width="262" height="160" rx="22" fill="#ffffff" stroke="#d2d2d7"/>
+<rect x="361.0" y="70" width="262" height="160" rx="22" fill="none" stroke="#0071e3" stroke-width="1.5" class="hl" style="animation-delay:2.50s"/>
+<text x="387.0" y="112" fill="#6e6e73" font-size="14" font-weight="600">02</text>
+<text x="387.0" y="150" fill="#1d1d1f" font-size="26" font-weight="700" letter-spacing="-.5">Choose</text><text x="387.0" y="184" fill="#6e6e73" font-size="15">Best chain by our numbers,</text><text x="387.0" y="206" fill="#6e6e73" font-size="15">and by IBM’s.</text></g><path d="M637.0 143 l6 7 -6 7" fill="none" stroke="#6e6e73" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="c" style="animation-delay:0.60s"/><g class="c" style="animation-delay:0.70s"><rect x="657.0" y="70" width="262" height="160" rx="22" fill="#ffffff" stroke="#d2d2d7"/>
+<rect x="657.0" y="70" width="262" height="160" rx="22" fill="none" stroke="#0071e3" stroke-width="1.5" class="hl" style="animation-delay:3.40s"/>
+<text x="683.0" y="112" fill="#6e6e73" font-size="14" font-weight="600">03</text>
+<text x="683.0" y="150" fill="#1d1d1f" font-size="26" font-weight="700" letter-spacing="-.5">Benchmark</text><text x="683.0" y="184" fill="#6e6e73" font-size="15">Known-answer circuits,</text><text x="683.0" y="206" fill="#6e6e73" font-size="15">three noise levels.</text></g><path d="M933.0 143 l6 7 -6 7" fill="none" stroke="#6e6e73" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="c" style="animation-delay:0.85s"/><g class="c" style="animation-delay:0.95s"><rect x="953.0" y="70" width="262" height="160" rx="22" fill="#ffffff" stroke="#d2d2d7"/>
+<rect x="953.0" y="70" width="262" height="160" rx="22" fill="none" stroke="#0071e3" stroke-width="1.5" class="hl" style="animation-delay:4.30s"/>
+<text x="979.0" y="112" fill="#6e6e73" font-size="14" font-weight="600">04</text>
+<text x="979.0" y="150" fill="#1d1d1f" font-size="26" font-weight="700" letter-spacing="-.5">Report</text><text x="979.0" y="184" fill="#6e6e73" font-size="15">Scored, checked, published</text><text x="979.0" y="206" fill="#6e6e73" font-size="15">to the dashboard.</text></g></svg>

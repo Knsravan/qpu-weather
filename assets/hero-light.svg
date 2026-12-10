@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" role="img" aria-label="Qubit Weather Report. The chip, as it really is.">
+<style>
+  text { font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", Inter, Arial, sans-serif; }
+  .p  { fill:#1d1d1f; font-size:24px; font-weight:600; letter-spacing:-.3px; }
+  .h  { fill:#1d1d1f; font-size:84px; font-weight:700; letter-spacing:-2.6px; }
+  .s  { fill:#6e6e73; font-size:23px; font-weight:400; letter-spacing:-.2px; }
+  .l  { fill:#0071e3; font-size:19px; font-weight:400; }
+  .t { opacity:0; animation:fade 1s ease forwards; }
+  @keyframes fade { to { opacity:1; } }
+  .w, .f { opacity:0; animation:rise 1.2s cubic-bezier(.22,1,.36,1) forwards; }
+  .rule { stroke:#d2d2d7; stroke-width:1; stroke-dasharray:320; stroke-dashoffset:320; animation:draw 1.4s cubic-bezier(.65,0,.35,1) 1.5s forwards; }
+  .dot { fill:#1d1d1f; opacity:0; animation:in .6s ease forwards, breathe 3.2s ease-in-out 2.6s infinite; }
+  .run { fill:#0071e3; opacity:0; animation:travel 3.2s cubic-bezier(.65,0,.35,1) 2.6s infinite; }
+  @keyframes rise { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes in { to { opacity:.9; } }
+  @keyframes breathe { 0%,100% { opacity:.9; } 50% { opacity:.35; } }
+  @keyframes travel { 0% { opacity:0; transform:translateX(0); } 10% { opacity:1; } 90% { opacity:1; } 100% { opacity:0; transform:translateX(288px); } }
+  @media (prefers-reduced-motion: reduce) { .w,.f,.dot { animation:none; opacity:1; } .rule { animation:none; stroke-dashoffset:0; } .run { display:none; } }
+</style>
+<rect width="1280" height="560" fill="#fbfbfd"/>
+<text x="640" y="136" text-anchor="middle" class="p f" style="animation-delay:.05s">Qubit Weather Report</text>
+<text x="640" y="250" text-anchor="middle" class="h f" style="animation-delay:.2s"><tspan class="t" style="animation-delay:0.25s">The</tspan> <tspan class="t" style="animation-delay:0.34s">chip,</tspan> <tspan class="t" style="animation-delay:0.43s">as</tspan> <tspan class="t" style="animation-delay:0.52s">it</tspan> <tspan class="t" style="animation-delay:0.61s">really</tspan> <tspan class="t" style="animation-delay:0.70s">is.</tspan></text>
+<text x="640" y="312" text-anchor="middle" class="s f" style="animation-delay:.85s">Every qubit of a real IBM quantum computer, measured and checked</text>
+<text x="640" y="344" text-anchor="middle" class="s f" style="animation-delay:.95s">against the datasheet IBM publishes for it.</text>
+<line x1="496" y1="420" x2="784" y2="420" stroke="#d2d2d7" stroke-width="1"/>
+<circle cx="496" cy="420" r="5" class="dot" style="animation-delay:1.90s"/><circle cx="568" cy="420" r="5" class="dot" style="animation-delay:1.98s"/><circle cx="640" cy="420" r="5" class="dot" style="animation-delay:2.06s"/><circle cx="712" cy="420" r="5" class="dot" style="animation-delay:2.14s"/><circle cx="784" cy="420" r="5" class="dot" style="animation-delay:2.22s"/>
+<circle cx="496" cy="420" r="5" class="run"/>
+<text x="640" y="484" text-anchor="middle" class="l f" style="animation-delay:2.1s">See the live report ›</text>
+</svg>
