@@ -501,8 +501,8 @@ function build() {
   const mx = Math.max(best, naive, vend || 0);
   const costRow = (name, v, c, d) => $("div", { class: "fx", style: "grid-template-columns:110px 1fr 56px;padding:5px 0" }, $("span", { class: "nm" }, name),
     $("div", { class: "bar2" }, $("i", { style: `--w:${v / mx * 100}%;--c:${c};--d:${d}s` })), $("span", { class: "vl" }, v.toFixed(3)));
-  const LNAME = { best: "Our pick", vendor: "IBM's numbers", naive: "First 5 qubits" };
-  const lays = ["best", "vendor", "naive"].filter(l => run.layouts[l]);
+  const LNAME = { best: "Our pick", vendor: "IBM's numbers", qiskit: "Qiskit's pick", naive: "First 5 qubits" };
+  const lays = ["best", "vendor", "qiskit", "naive"].filter(l => run.layouts[l]);
   const rawOf = (l, b) => run.results.find(x => x.layout === l && x.benchmark === b);
   const ent = run.entanglement && Object.keys(run.entanglement).length ? run.entanglement : null;
   const entCell = e => { if (!e) return "n/a"; const f = e.readout; return $("span", {}, (f.entangled ? "yes" : "not shown") + ` · F ${f.fidelity.toFixed(2)}`, $("small", {}, `range ${f.ci95[0].toFixed(2)}–${f.ci95[1].toFixed(2)}`)); };

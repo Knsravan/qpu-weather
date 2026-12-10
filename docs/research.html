@@ -294,6 +294,26 @@
     <section class="pane wide"><h2 class="r">RQ3 · Is ZNE worth its shots?</h2>
       <p class="note">With the same total shots as a plain run, does readout+ZNE still beat readout correction alone (interval fully above)?</p>
       <div class="kv" id="eqsum"></div></section>
+
+    <section class="pane"><h2 class="r">RQ3 · Does a straight line fit?</h2>
+      <p class="note">Residuals of the line through λ = 1, 3, 5, measured against shot noise (χ², 1 degree of freedom).</p>
+      <div class="kv" id="fitsum"></div></section>
+
+    <section class="pane"><h2 class="r">Held-out check at λ = 7</h2>
+      <p class="note">The line is fitted at 1, 3, 5 only, then compared with a measured λ = 7 point it never saw.</p>
+      <div class="kv" id="l7sum"></div></section>
+
+    <section class="pane wide"><h2 class="r">RQ2 · Against random chains and Qiskit's own layout</h2>
+      <p class="note">Raw score at λ = 1. Random = five valid chains drawn at random each run. Qiskit = the chain its level-3 noise-aware layout picks.</p>
+      <div class="scroll"><table class="t" id="tBase"></table></div></section>
+
+    <section class="pane"><h2 class="r">Wider, deeper, other seeds</h2>
+      <p class="note">GHZ on 3 and 7 qubits; mirror at depth 6 and 12 and two more random seeds. Mean raw score.</p>
+      <div class="scroll"><table class="t" id="tVar"></table></div></section>
+
+    <section class="pane"><h2 class="r">Decay curves and calibration age</h2>
+      <p class="note">Gate tests repeated 20–200 (X) and 10–40 (CZ) times, fitted as A·p<sup>K</sup>. A ≈ 1 and curve ≈ single-point means the one-number test was fine.</p>
+      <div class="kv" id="dcsum"></div></section>
   </div>
 </main>
 <script>
@@ -335,7 +355,13 @@ fetch('data/research.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.rej
  Z.forEach(z=>{const c=[z.monotone,z.slope_t<=-3,z.a_ro_unclipped<=1,Math.abs(z.gap_lin_exp||0)<=0.01];const okk=c.every(Boolean);if(okk)acc++;if(z.slope<0)old++;
   zh+=`<tr><td>${z.run}</td><td>${z.layout}</td><td>${z.bench}</td><td>${z.raw.map(v=>f(v,3)).join(', ')}</td>${c.map(b=>`<td class="${b?'ok':'no'}">${b?'✓':'✗'}</td>`).join('')}<td>${f(z.a_unclipped,3)}</td><td class="${okk?'ok':'no'}">${okk?'accept':'refuse'}</td></tr>`});tZ.innerHTML=zh;
  zsum.innerHTML=`<div><b>${Z.length}</b>extrapolations</div><div><b>${old}</b>pass the old slope test</div><div><b class="ok">${acc}</b>pass all four checks</div>`;
- const E=R.equal_budget, k1=E.filter(e=>e.rzne_full_ci[0]>e.readout_ci[1]).length, k2=E.filter(e=>e.rzne_eq_ci[0]>e.readout_ci[1]).length;
+ const E=R.equal_budget, k1=E.filter(e=>e.rzne_full_ci&&e.readout_ci&&e.rzne_full_ci[0]>e.readout_ci[1]).length, k2=E.filter(e=>e.rzne_eq_ci&&e.readout_ci&&e.rzne_eq_ci[0]>e.readout_ci[1]).length;
+ const FZ=R.zne_fit||{}; fitsum.innerHTML=FZ.n?`<div><b>${f(FZ.rmse_median*100,2)}%</b>median residual</div><div><b>${FZ.rejected_p05_bh} / ${FZ.n}</b>lines rejected (BH, q = 0.05)</div><div><b>${FZ.concave} / ${FZ.convex}</b>bending down / up</div>`:'';
+ const wait='<div><b>—</b>waiting for the first extended run</div>';
+ const L7=R.lambda7_summary; l7sum.innerHTML=L7?`<div><b>${f(L7.mae*100,1)}%</b>mean miss</div><div><b>${L7.above_line} / ${L7.n}</b>above the line</div><div><b>${f(L7.median_error*100,1)}%</b>median (measured − predicted)</div>`:wait;
+ const BL=R.baselines||[]; tBase.innerHTML=BL.length?'<tr><th>Run</th><th>Chip</th><th>Circuit</th><th>Ours</th><th>IBM-guided</th><th>Qiskit</th><th>Random median</th><th>Ours beats random</th></tr>'+BL.map(b=>`<tr><td>${b.run}</td><td>${b.backend.replace('ibm_','')}</td><td>${b.bench}</td><td><b>${f(b.best,3)}</b></td><td>${f(b.vendor,3)}</td><td>${f(b.qiskit,3)}</td><td>${f(b.random_median,3)}</td><td>${b.best_beats_random} / ${b.n_random}</td></tr>`).join(''):'<tr><td>Waiting for the first extended run.</td></tr>';
+ const VA=R.variants||{}; const vk=Object.keys(VA); tVar.innerHTML=vk.length?'<tr><th>Chain / circuit</th><th>Mean raw</th><th>Runs</th></tr>'+vk.map(k=>`<tr><td>${k}</td><td>${f(VA[k].mean,3)}</td><td>${VA[k].n}</td></tr>`).join(''):'<tr><td>Waiting for the first extended run.</td></tr>';
+ const DC=R.decay_curves||{}, TM=R.timing||[]; dcsum.innerHTML=(DC.q1&&DC.q1.n)?`<div><b>${f(DC.q1.median_A)}</b>A, single-qubit</div><div><b>${f(DC.q2.median_A)}</b>A, two-qubit</div><div><b>${f(DC.q2.median_curve_over_single)}×</b>CZ: curve ÷ single-point</div>${TM.length?`<div><b>${f(TM.reduce((a,t)=>a+t.vendor_age_h,0)/TM.length,1)} h</b>average age of IBM's calibration</div>`:''}`:wait;
  eqsum.innerHTML=`<div><b>${k1} / ${E.length}</b>clearly ahead with 3× shots</div><div><b>${k2} / ${E.length}</b>clearly ahead at equal shots</div><div><b>${R.rzne_best.best} / ${R.rzne_best.total}</b>cases where readout+ZNE scored highest</div>`;
 }).catch(()=>{document.getElementById('root').hidden=true;document.getElementById('empty').hidden=false});
 })();
