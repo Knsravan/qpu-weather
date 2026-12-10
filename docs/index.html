@@ -643,11 +643,11 @@ let RS = null;
 function studyPanes(view) {
   const R = RS; if (!R) return [];
   const f = (x, n = 2) => x == null || isNaN(x) ? "—" : Number(x).toFixed(n);
-  const P = (v, title, lead, body) => { const s = $("section", { class: "pane rv c12 st", "data-v": v });
+  const P = (v, title, lead, body) => { if (!body) return null; const s = $("section", { class: "pane rv c12 st", "data-v": v });
     s.innerHTML = `<div class="st-eye">All runs</div><h2>${title}</h2>${lead ? `<p class="muted">${lead}</p>` : ""}${body}`; return s; };
   const kv = items => `<div class="st-kv">${items.map(([v, l, c]) => `<div><b class="${c || ""}">${v}</b><span>${l}</span></div>`).join("")}</div>`;
   const tbl = (head, rows) => `<div class="st-scroll"><table class="st-t"><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
-  const wait = `<p class="note">Collected from the next run onward. This section fills in automatically.</p>`;
+  const wait = "";
   const bars = (items, max, W = 520) => { const h = 26; return `<svg viewBox="0 0 ${W} ${items.length * h + 6}" width="100%" class="st-svg">${items.map((it, i) => { const y = 4 + i * h, w = Math.max(0, it[1]) / max * (W - 210);
     return `<text x="0" y="${y + 17}">${it[0]}</text><rect x="170" y="${y + 5}" width="${w}" height="${h - 10}" rx="5" fill="${it[2] || "var(--a)"}"/><text x="${176 + w}" y="${y + 17}">${f(it[1])}</text>`; }).join("")}</svg>`; };
   const out = [];
@@ -694,9 +694,9 @@ function studyPanes(view) {
       kv([[Z.length, "extrapolations"], [old, "pass the old slope-only test"], [acc, "pass all four checks", "ok"]]) +
       `<details class="st-more"><summary>Show every case</summary>${tbl(["Run", "Chain", "Circuit", "Raw at λ = 1, 3, 5", "Z1", "Z2", "Z3", "Z4", "Estimate", "Verdict"], zr)}</details>`));
     const FZ = R.zne_fit || {}, L7 = R.lambda7_summary;
-    out.push(P("fixes", "Does a straight line really fit?", "Left: how far the three points sit from the line, compared with shot noise. Right: the line fitted at λ = 1, 3, 5 is used to predict a measured λ = 7 point it never saw.",
-      `<div class="st-two"><div>${FZ.n ? kv([[f(FZ.rmse_median * 100, 2) + "%", "median miss"], [`${FZ.rejected_p05_bh} / ${FZ.n}`, "lines rejected"], [`${FZ.concave} / ${FZ.convex}`, "bend down / up"]]) : wait}</div>
-       <div>${L7 ? kv([[f(L7.mae * 100, 1) + "%", "average miss at λ = 7"], [`${L7.above_line} / ${L7.n}`, "above the line"]]) : wait}</div></div>`));
+    out.push(P("fixes", "Does a straight line really fit?", "How far the three noise points sit from the fitted line, compared with shot noise.",
+      FZ.n ? kv([[f(FZ.rmse_median * 100, 2) + "%", "median miss"], [`${FZ.rejected_p05_bh} / ${FZ.n}`, "lines rejected"], [`${FZ.concave} / ${FZ.convex}`, "bend down / up"],
+        ...(L7 ? [[f(L7.mae * 100, 1) + "%", "average miss at λ = 7"], [`${L7.above_line} / ${L7.n}`, "λ = 7 above the line"]] : [])]) : ""));
     const E = R.equal_budget || [], k1 = E.filter(e => e.rzne_full_ci && e.readout_ci && e.rzne_full_ci[0] > e.readout_ci[1]).length, k2 = E.filter(e => e.rzne_eq_ci && e.readout_ci && e.rzne_eq_ci[0] > e.readout_ci[1]).length;
     out.push(P("fixes", "Is ZNE worth its extra shots?", "ZNE runs the circuit at three noise levels. With the same total shots as a plain run, is readout+ZNE still clearly ahead of readout correction alone?",
       kv([[`${k1} / ${E.length}`, "clearly ahead with 3× the shots"], [`${k2} / ${E.length}`, "clearly ahead at equal shots"], [`${(R.rzne_best || {}).best} / ${(R.rzne_best || {}).total}`, "cases where readout+ZNE scored highest"]])));
@@ -714,7 +714,7 @@ function studyPanes(view) {
     out.push(P("drift", "How fast do the rankings go stale?", "Rank agreement of each qubit's value between two runs, against the time between them (1 = same order, 0 = no relation).",
       `<svg viewBox="0 0 700 252" width="100%" class="st-svg">${g}</svg>`));
   }
-  return out;
+  return out.filter(Boolean);
 }
 
 /* ---------- reveal, sheen, magnetic, lens, progress, theme ---------- */
