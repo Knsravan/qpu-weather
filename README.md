@@ -4,7 +4,12 @@
 
 > Quantum chips are moody. Vendors publish "usually accurate" numbers. This project rides the bus every day and writes down what really happens.
 
-**Status:** five real-hardware runs so far: three on IBM `ibm_fez` (2026-10-09, 2026-10-13) and two on IBM `ibm_kingston` (2026-10-12, 2026-10-18; the second was a manual run while `ibm_fez` was in maintenance). That is too few for a drift trend, and two different chips cannot share one trend line, so the weekly GitHub Action now stays on `ibm_fez`. Simulator output is deliberately never published.
+**Live:** [dashboard](https://knsravan.github.io/qpu-weather/) · [research page](https://knsravan.github.io/qpu-weather/research.html) (the analyses from our paper, recomputed after every run).
+
+**Status:** eight real-hardware runs (9 Oct – 2 Nov 2026), six on IBM `ibm_fez` and two on `ibm_kingston`; five have the complete protocol (vendor-guided chain + raw counts). To reach the 15+ complete runs a reviewer asked for, the Action now runs **daily** on `ibm_fez` (about 20–40 s of QPU time per run). Simulator output is deliberately never published.
+
+### Research (paper revision)
+`scripts/research.py` (needs `pip install -e ".[research]"`) recomputes, from the real run files only: datasheet agreement with Benjamini–Hochberg control, randomized-benchmarking vs vendor figures, ranking stability over time, a 66-point sensitivity and ablation study of the chain cost weights, paired bootstrap comparisons of our chain vs the vendor-guided chain, four ZNE acceptance checks, and the equal-shot-budget comparison. Output: `docs/data/research.json`, shown on `docs/research.html`.
 
 ---
 
