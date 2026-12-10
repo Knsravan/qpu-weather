@@ -287,6 +287,16 @@
   @media (prefers-reduced-motion: reduce) { .rp-menu, .rp-hl, .rp-menu .rp-opt, .rp-menu .rp-grp, .rp-btn, .rp-btn .cv, .rp-opt .ck { transition:none !important; filter:none !important; } }
 </style>
 <style id="qwr-nobg">.ground{display:none !important;}</style>
+
+<style id="qwr-dropdown2">
+  .rp-menu { background:linear-gradient(160deg, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 78%, transparent)) !important;
+    -webkit-backdrop-filter:blur(44px) saturate(1.8) !important; backdrop-filter:blur(44px) saturate(1.8) !important;
+    scrollbar-width:none !important; overscroll-behavior:contain;
+ }
+  .lens .rp-menu { backdrop-filter:blur(44px) saturate(1.8) !important; }
+  .rp-menu::-webkit-scrollbar { display:none !important; width:0 !important; }
+  .rp-menu.at-end { -webkit-mask-image:none; mask-image:none; }
+</style>
 </head>
 <body>
 <a class="corner-brand" href="https://github.com/Knsravan/qpu-weather" target="_blank" rel="noopener" aria-label="QWR on GitHub (opens in a new tab)">
@@ -440,6 +450,8 @@ function runPicker() {
   const glide = o => { if (!o) { hl.style.opacity = 0; return; } hl.style.opacity = 1; hl.style.height = o.offsetHeight + "px"; hl.style.transform = `translateY(${o.offsetTop}px)`; };
   opts.forEach(o => { o.addEventListener("pointerenter", () => glide(o)); o.addEventListener("focus", () => glide(o)); });
   menu.addEventListener("pointerleave", () => glide(menu.querySelector(".rp-opt.act")));
+  const edge = () => menu.classList.toggle("at-end", menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 4);
+  menu.addEventListener("scroll", edge, { passive: true }); requestAnimationFrame(edge);
   wrap.append(btn, menu);
   return wrap;
 }
