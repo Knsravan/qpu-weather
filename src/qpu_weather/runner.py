@@ -77,8 +77,17 @@ def run_counts(backend, circuits: list[QuantumCircuit], shots, simulated: bool):
 
     from qiskit_ibm_runtime import SamplerV2
 
+    # Newer qiskit-ibm-runtime releases require every pub in one job to use the same
+    # number of shots, so submit one job per distinct shot count and merge in order.
     sampler = SamplerV2(mode=backend)
-    job = sampler.run([(c, None, s) for c, s in zip(circuits, per)])
-    wait_until_running(job)
-    result = job.result()
-    return [getattr(result[i].data, CREG).get_counts() for i in range(len(circuits))], job.job_id()
+    counts = [None] * len(circuits)
+    job_ids = []
+    for s in sorted(set(per), reverse=True):
+        idx = [i for i, v in enumerate(per) if v == s]
+        job = sampler.run([circuits[i] for i in idx], shots=s)
+        wait_until_running(job)
+        result = job.result()
+        for k, i in enumerate(idx):
+            counts[i] = getattr(result[k].data, CREG).get_counts()
+        job_ids.append(job.job_id())
+    return counts, ",".join(job_ids)
