@@ -319,7 +319,7 @@
 .st-t tr:hover td{background:var(--tint)}
 .st-meter{height:8px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:8px}
 .st-meter i{display:block;height:100%;border-radius:99px;background:var(--a);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
-.st-svg{display:block;margin-top:10px;overflow:visible} .st-svg text{fill:var(--muted);font-size:12px;font-family:inherit}
+.st-svg{display:block;margin-top:10px;overflow:visible} .st-svg text{fill:var(--muted);font-size:14px;font-family:inherit}
 .st-two{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media(max-width:760px){.st-two{grid-template-columns:1fr}}
 .st-more{margin-top:12px} .st-more summary{cursor:pointer;color:var(--a);font-size:.88rem;font-weight:600;list-style:none} .st-more summary::-webkit-details-marker{display:none}
 .st-more summary::after{content:" ›";display:inline-block;transition:transform .25s} .st-more[open] summary::after{transform:rotate(90deg)}
@@ -397,7 +397,7 @@ function chainSvg(run) {
 
 /* ---------- chart ---------- */
 function driftChart(runs) {
-  const W = 600, H = 230, L = 62, R = 16, T = 14, B = 34;
+  const W = 1000, H = 300, L = 70, R = 20, T = 14, B = 38;
   const meas = runs.map(r => med(r.qubits.map(q => q.ro)));
   const rep = runs.map(r => { const v = r.qubits.map(q => q.ro_rep).filter(x => x != null); return v.length ? med(v) : null; });
   const max = Math.max(...meas, ...rep.filter(v => v != null)) * 1.25 || 1;
@@ -414,7 +414,8 @@ function driftChart(runs) {
   }
   svg.append(S("path", { d: path(rep), class: "ln rep", stroke: "var(--b)" }));
   svg.append(S("path", { d: path(meas), class: "ln draw", stroke: "var(--a)", pathLength: 1 }));
-  const lab = runs.map(r => r.timestamp_utc.slice(5, 10));
+  const sameDay = runs.length > 1 && runs[0].timestamp_utc.slice(0, 10) === runs[runs.length - 1].timestamp_utc.slice(0, 10);
+  const lab = runs.map(r => sameDay ? r.timestamp_utc.slice(5, 10) + " " + r.timestamp_utc.slice(11, 16) + " UTC" : r.timestamp_utc.slice(5, 10));
   [0, runs.length - 1].forEach((i, k) => { if (k && runs.length === 1) return; svg.append(S("text", { x: x(i), y: H - 10, "text-anchor": i ? "end" : "start" }, lab[i])); });
   const wrap = $("div", { class: "chartwrap" }, svg), tip = $("div", { class: "tip" });
   wrap.append(tip);
@@ -705,14 +706,17 @@ function studyPanes(view) {
       vk.length ? tbl(["Chain · circuit", "Mean raw score", "Runs"], vk.map(k => `<tr><td>${k.replace("best", "ours").replace("vendor", "IBM-guided").replace("/", " · ")}</td><td>${f(VA[k].mean, 3)}</td><td>${VA[k].n}</td></tr>`)) : wait));
   }
   if (view === "drift") {
-    const S = R.stability || [], X = d => 40 + (Math.log10(Math.max(d, 0.003)) + 2.6) / (Math.log10(30) + 2.6) * 640, Y = v => 220 - v * 200;
+    const S = R.stability || [], maxD = Math.max(1, ...S.map(s => s.lag_h / 24)) * 1.15, minD = 0.005;
+    const W = 1000, L = 50, Rr = 24, T = 40, B = 40, Hh = 330, lg = Math.log10;
+    const X = d => L + (lg(Math.max(d, minD)) - lg(minD)) / (lg(maxD) - lg(minD)) * (W - L - Rr), Y = v => T + (1 - Math.max(0, Math.min(1, v))) * (Hh - T - B);
     const ser = [["ro", "our readout", "var(--a)"], ["ro_vendor", "IBM table", "var(--good)"], ["cz", "CZ decay", "var(--warn)"], ["seq", "X sequence", "var(--bad)"]];
-    let g = [0, .5, 1].map(v => `<line x1="40" x2="690" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="8" y="${Y(v) + 4}">${v}</text>`).join("");
-    g += [[0.01, "15 min"], [1, "1 day"], [10, "10 days"]].map(([d, lab]) => `<text x="${X(d) - 16}" y="244">${lab}</text>`).join("");
-    ser.forEach(([k, lab, c], j) => { S.forEach(s => { if (s[k] != null) g += `<circle cx="${X(s.lag_h / 24)}" cy="${Y(s[k])}" r="4" fill="${c}" opacity=".85"/>`; });
-      g += `<circle cx="${60 + j * 130}" cy="10" r="5" fill="${c}"/><text x="${70 + j * 130}" y="14">${lab}</text>`; });
-    out.push(P("drift", "How fast do the rankings go stale?", "Rank agreement of each qubit's value between two runs, against the time between them (1 = same order, 0 = no relation).",
-      `<svg viewBox="0 0 700 252" width="100%" class="st-svg">${g}</svg>`));
+    let g = [0, .25, .5, .75, 1].map(v => `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 10}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+    g += [[1 / 96, "15 min"], [1 / 24, "1 hour"], [1, "1 day"], [7, "1 week"], [30, "1 month"], [60, "2 months"]].filter(([d]) => d >= minD && d <= maxD)
+      .map(([d, lab]) => `<line x1="${X(d)}" x2="${X(d)}" y1="${T}" y2="${Hh - B}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${X(d)}" y="${Hh - 14}" text-anchor="middle">${lab}</text>`).join("");
+    ser.forEach(([k, lab, c], j) => { S.forEach(s => { if (s[k] != null) g += `<circle cx="${X(s.lag_h / 24)}" cy="${Y(s[k])}" r="5" fill="${c}" opacity=".85"><title>${lab}: ρ ${f(s[k])} after ${s.lag_h < 48 ? f(s.lag_h, 1) + " h" : f(s.lag_h / 24, 1) + " days"}</title></circle>`; });
+      g += `<circle cx="${L + 8 + j * 150}" cy="14" r="6" fill="${c}"/><text x="${L + 20 + j * 150}" y="19">${lab}</text>`; });
+    out.push(P("drift", "How fast do the rankings go stale?", "Rank agreement of each qubit's value between two runs on the same chip, against the time between them (1 = same order, 0 = no relation). Time is on a log scale.",
+      `<svg viewBox="0 0 ${W} ${Hh}" width="100%" class="st-svg">${g}</svg>`));
   }
   return out.filter(Boolean);
 }
