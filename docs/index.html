@@ -297,6 +297,12 @@
   .rp-menu::-webkit-scrollbar { display:none !important; width:0 !important; }
   .rp-menu.at-end { -webkit-mask-image:none; mask-image:none; }
 </style>
+<style id="qwr-dropdown3">
+  .rp-menu { background:linear-gradient(160deg, color-mix(in srgb, var(--bg) 30%, transparent), color-mix(in srgb, var(--bg) 46%, transparent)) !important;
+    -webkit-backdrop-filter:blur(10px) saturate(1.9) brightness(1.05) !important; backdrop-filter:blur(10px) saturate(1.9) brightness(1.05) !important; }
+  .lens .rp-menu { backdrop-filter:url(#lg-menu) blur(7px) saturate(1.9) brightness(1.06) !important; }
+  .rp-opt, .rp-grp { text-shadow:0 1px 8px color-mix(in srgb, var(--bg) 80%, transparent); }
+</style>
 </head>
 <body>
 <a class="corner-brand" href="https://github.com/Knsravan/qpu-weather" target="_blank" rel="noopener" aria-label="QWR on GitHub (opens in a new tab)">
@@ -643,6 +649,15 @@ function mount() {
     const w = document.createElement("div");
     w.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-liquid" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
     document.body.append(w.firstElementChild); root.classList.add("lens");
+    // second lens for glass menus: clear centre, strong bending only near the rim
+    const M = 192, c2 = document.createElement("canvas"); c2.width = c2.height = M; const g2 = c2.getContext("2d"), im2 = g2.createImageData(M, M);
+    for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const u = x / (M - 1) * 2 - 1, v = y / (M - 1) * 2 - 1, i = (y * M + x) * 4,
+      ex = Math.max(0, Math.abs(u) - .80) / .20, ey = Math.max(0, Math.abs(v) - .90) / .10;
+      im2.data[i] = 128 - Math.sign(u) * Math.pow(ex, 1.6) * 127; im2.data[i + 1] = 128 - Math.sign(v) * Math.pow(ey, 1.6) * 127; im2.data[i + 2] = 128; im2.data[i + 3] = 255; }
+    g2.putImageData(im2, 0, 0);
+    const w2 = document.createElement("div");
+    w2.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-menu" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="${c2.toDataURL()}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="70" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+    document.body.append(w2.firstElementChild);
   }
 
   // progress line + active section in the toolbar
