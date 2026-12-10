@@ -2,6 +2,7 @@ name: Qubit weather report
 
 on:
   schedule:
+    - cron: "*/40 15-23 10 12 *"   # 10 Dec 2026 only: use the rest of the IBM usage cycle (stops by itself)
     - cron: "17 3 * * *"   # daily, 03:17 UTC, while collecting the 15+ complete runs for the paper (~20-40 s QPU per run)
   workflow_dispatch:
     inputs:
