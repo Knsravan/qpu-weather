@@ -2,8 +2,12 @@ name: Qubit weather report
 
 on:
   schedule:
-    - cron: "*/40 15-23 10 12 *"   # 10 Dec 2026 only: use the rest of the IBM usage cycle (stops by itself)
-    - cron: "17 3 * * *"   # daily, 03:17 UTC, while collecting the 15+ complete runs for the paper (~20-40 s QPU per run)
+    # 10 Dec 2026 only: use the rest of the IBM usage cycle, alternating two chips (stops by itself)
+    - cron: "0 15-23 10 12 *"     # ibm_fez
+    - cron: "40 15-23 10 12 *"    # ibm_kingston
+    # Regular schedule, sized for the free plan (~10 min QPU per 28 days, ~0.4-0.5 min per run)
+    - cron: "17 3 * * 1,3,5"      # ibm_fez: Mon, Wed, Fri
+    - cron: "47 3 * * 2,6"        # ibm_kingston: Tue, Sat
   workflow_dispatch:
     inputs:
       backend:
@@ -40,7 +44,7 @@ jobs:
           # Stay on ONE chip so the drift history compares like with like.
           # Override with the IBM_BACKEND repository variable if this device goes away,
           # or with the 'backend' input for one manual run (e.g. while ibm_fez is in maintenance).
-          IBM_BACKEND: ${{ inputs.backend || vars.IBM_BACKEND || 'ibm_fez' }}
+          IBM_BACKEND: ${{ inputs.backend || ((github.event.schedule == '40 15-23 10 12 *' || github.event.schedule == '47 3 * * 2,6') && 'ibm_kingston') || vars.IBM_BACKEND || 'ibm_fez' }}
         run: |
           if [ -z "$IBM_QUANTUM_TOKEN" ]; then
             echo "::error::Add the IBM_QUANTUM_TOKEN repository secret first (see README)."
