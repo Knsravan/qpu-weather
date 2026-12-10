@@ -305,7 +305,15 @@ for d in runs:
             cc, la = np.polyfit(LAMS, np.log(raw), 1); expo = float(np.exp(la))
         else:
             expo = None
-        zne_rows.append(dict(run=d["_id"], backend=d["backend"], layout=r["layout"], bench=r["benchmark"], raw=raw,
+        # goodness of fit: one degree of freedom left after a line through three points.
+        # residuals divided by binomial shot noise give a chi-square with 1 dof.
+        var = np.array([max(x * (1 - x), 1e-9) / shots[l] for x, l in zip(raw, LAMS)])
+        w = 1 / var
+        bw, aw = np.polyfit(LAMS, raw, 1, w=np.sqrt(w))
+        chi2 = float(np.sum(w * (np.array(raw) - (aw + bw * np.array(LAMS))) ** 2))
+        zne_rows.append(dict(chi2_lin=chi2, p_lin=float(stats.chi2.sf(chi2, 1)), resid=[float(x) for x in res],
+                             resid_over_se=[float(x) for x in res / np.sqrt(var)],
+                             run=d["_id"], backend=d["backend"], layout=r["layout"], bench=r["benchmark"], raw=raw,
                              slope=b, slope_se=float(se_b), slope_t=float(b / se_b), monotone=bool(mono),
                              rmse=float(np.sqrt(np.mean(res ** 2))), curvature=float(raw[0] - 2 * raw[1] + raw[2]),
                              a_unclipped=float(a), a_ro_unclipped=float(base["rzne"]), exp_intercept=expo,
@@ -352,7 +360,7 @@ R["equal_budget"] = eb
 
 # method averages over all valid best-chain cases per device
 mav = {}
-for dev in ["ibm_fez", "ibm_kingston"]:
+for dev in sorted({d["backend"] for d in runs}):
     for lay in ["best", "vendor", "naive"]:
         rows = [(r["scores"]) for d in runs if d["backend"] == dev for r in d["results"] if r["layout"] == lay and r["scores"].get("zne") is not None]
         if rows:
@@ -398,6 +406,87 @@ for d in runs:
     for lay, e in (d.get("entanglement") or {}).items():
         ent.append(dict(run=d["_id"], layout=lay, F_raw=e["raw"]["fidelity"], F_raw_ci=e["raw"]["ci95"], C_raw=e["raw"]["coherence"], P_raw=e["raw"]["population"], F_ro=e["readout"]["fidelity"], entangled=e["raw"]["entangled"]))
 R["entanglement"] = ent
+
+# ---------- 7. goodness of fit of the ZNE line (all runs with counts) ----------
+zr = [z for z in zne_rows]
+R["zne_fit"] = dict(n=len(zr), rmse_median=float(np.median([z["rmse"] for z in zr])) if zr else None,
+                    rmse_max=float(max([z["rmse"] for z in zr])) if zr else None,
+                    rejected_p05=sum(z["p_lin"] < 0.05 for z in zr),
+                    rejected_p05_bh=int(bh(np.array([z["p_lin"] for z in zr])).sum()) if zr else 0,
+                    concave=sum(z["curvature"] < 0 for z in zr), convex=sum(z["curvature"] > 0 for z in zr))
+
+# ---------- 8. schema-4 extensions (only runs that recorded them) ----------
+ext_runs = [d for d in runs if d.get("schema", 0) >= 4]
+R["schema4_runs"] = [d["_id"] for d in ext_runs]
+
+# 8a. held-out lambda = 7: does the 1-3-5 line predict it?
+l7 = []
+for d in ext_runs:
+    for r in d["results"]:
+        c = r.get("lambda7_check")
+        if c:
+            l7.append(dict(run=d["_id"], layout=r["layout"], bench=r["benchmark"],
+                           raw_meas=c["raw"]["measured_7"], raw_pred=c["raw"]["predicted_7"],
+                           ro_meas=c["readout"]["measured_7"], ro_pred=c["readout"]["predicted_7"]))
+R["lambda7"] = l7
+if l7:
+    err = np.array([x["raw_meas"] - x["raw_pred"] for x in l7])
+    R["lambda7_summary"] = dict(n=len(l7), median_error=float(np.median(err)), mae=float(np.mean(np.abs(err))),
+                                above_line=int((err > 0).sum()))
+
+# 8b. baselines at lambda = 1: our chain against random valid chains and Qiskit's layout
+bl = []
+for d in ext_runs:
+    raw1 = {(r["layout"], r["benchmark"]): r["scores"]["raw"] for r in d["results"]}
+    for bench in ("ghz", "mirror"):
+        rnd = [e["scores"]["raw"] for e in d.get("extras", []) if e["kind"] == "random_baseline" and e["benchmark"] == bench]
+        if not rnd or ("best", bench) not in raw1:
+            continue
+        b = raw1[("best", bench)]
+        bl.append(dict(run=d["_id"], backend=d["backend"], bench=bench, best=b, vendor=raw1.get(("vendor", bench)),
+                       qiskit=raw1.get(("qiskit", bench)), random=rnd, random_median=float(np.median(rnd)),
+                       best_beats_random=int(sum(b > x for x in rnd)), n_random=len(rnd)))
+R["baselines"] = bl
+
+# 8c. width, depth and seed variants
+var = {}
+for d in ext_runs:
+    for e in d.get("extras", []):
+        if e["kind"] == "variant":
+            var.setdefault(f'{e["layout"]}/{e["benchmark"]}', []).append(e["scores"]["raw"])
+R["variants"] = {k: dict(n=len(v), mean=float(np.mean(v)), values=v) for k, v in sorted(var.items())}
+
+# 8d. decay curves: is the decay a single exponential?
+def curve_fit_exp(ks, ys):
+    ks, ys = np.asarray(ks, float), np.clip(np.asarray(ys, float), 1e-6, None)
+    b, a = np.polyfit(ks, np.log(ys), 1)  # log y = log A + K log p
+    return float(np.exp(a)), float(np.exp(b)), ys
+
+dc = dict(q1=[], q2=[])
+for d in ext_runs:
+    for q in d["calibration"]["qubits"]:
+        sv = q.get("x_survival")
+        if sv and all(v is not None for v in sv.values()):
+            ks = sorted(int(k) for k in sv); A, pp, _ = curve_fit_exp(ks, [sv[str(k)] for k in ks])
+            dc["q1"].append(dict(run=d["_id"], qubit=q["qubit"], A=A, err_curve=1 - pp, err_single=q["gate_error_1q"]))
+    for e in d["calibration"].get("edges", []):
+        sv = e.get("survival_x")
+        if sv and all(v is not None and v > 0 for v in sv.values()):
+            ks = sorted(int(k) for k in sv); A, pp, _ = curve_fit_exp(ks, [sv[str(k)] for k in ks])
+            dc["q2"].append(dict(run=d["_id"], a=e["a"], b=e["b"], A=A, err_curve=1 - pp, err_single=e["gate_error_2q_x"],
+                                 rep=e["reported_gate_error_2q"]))
+R["decay_curves"] = {k: dict(n=len(v), median_A=(float(np.median([x["A"] for x in v])) if v else None),
+                             median_curve_over_single=(float(np.median([x["err_curve"] / x["err_single"] for x in v if x["err_single"] > 0])) if v else None))
+                     for k, v in dc.items()}
+
+# 8e. timing: how old was IBM's calibration when we measured?
+tm = []
+for d in ext_runs:
+    v = d.get("vendor_properties_updated_utc")
+    if v:
+        age = (d["_t"] - datetime.fromisoformat(v.replace("Z", "+00:00"))).total_seconds() / 3600
+        tm.append(dict(run=d["_id"], backend=d["backend"], vendor_age_h=float(age), jobs=d.get("jobs", [])))
+R["timing"] = tm
 
 # ---------- save ----------
 def conv(o):

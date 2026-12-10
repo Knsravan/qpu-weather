@@ -26,7 +26,7 @@ from qpu_weather.mitigation import zne_valid  # noqa: E402
 
 OURS, NAIVE, VENDOR = "#3b63e6", "#8a8f99", "#c0873a"
 BAD, INK, BAND = "#d64545", "#1f2430", "#e8eefc"
-DEVICE_MARK = {"ibm_fez": "o", "ibm_kingston": "s"}
+DEVICE_MARK = {"ibm_fez": "o", "ibm_kingston": "s", "ibm_marrakesh": "^"}
 LAYOUT_STYLE = {
     "best": dict(color=OURS, hatch="///", label="selected (ours)"),
     "vendor": dict(color=VENDOR, hatch="xx", label="vendor-guided"),
@@ -166,7 +166,7 @@ def fig_readout(runs, out):
         q1, med, q3 = np.percentile(ratio, [25, 50, 75])
         col = OURS if rr["backend"] == "ibm_fez" else "#8a5cf6"
         b.vlines(i, q1, q3, color=col, lw=6, alpha=0.35)
-        b.plot(i, med, DEVICE_MARK[rr["backend"]], color=col, ms=9)
+        b.plot(i, med, DEVICE_MARK.get(rr["backend"], "D"), color=col, ms=9)
         b.text(i + 0.1, med + 0.035, f"{med:.2f}", va="center", fontsize=9.5)
     b.axhline(1, color=INK, lw=1)
     b.set(xticks=range(len(runs)), xticklabels=[r["_label"] for r in runs], ylim=(0.6, 1.4),
