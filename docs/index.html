@@ -304,6 +304,26 @@
   .rp-opt, .rp-grp { text-shadow:0 1px 8px color-mix(in srgb, var(--bg) 80%, transparent); }
 </style>
 <style id="qwr-layer">.rp{z-index:15 !important;} .rp.open{z-index:19 !important;}</style>
+<style id="qwr-study">
+.st-eye{font-size:.72rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--a);margin-bottom:2px}
+.st h2{margin-top:0}
+.st-kv{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 6px}
+.st-kv>div{flex:1 1 140px;padding:12px 14px;border-radius:16px;background:var(--tint);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hi)}
+.st-kv b{display:block;font-size:1.45rem;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.st-kv span{font-size:.8rem;color:var(--muted)}
+.st .ok,.st-t .ok{color:var(--good)} .st .no,.st-t .no{color:var(--bad)}
+.st-scroll{overflow-x:auto;margin-top:10px;scrollbar-width:none} .st-scroll::-webkit-scrollbar{display:none}
+.st-t{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-t th{text-align:left;font-weight:600;color:var(--muted);font-size:.76rem;padding:8px 10px;border-bottom:1px solid var(--line)}
+.st-t td{padding:8px 10px;border-bottom:1px solid var(--line)} .st-t tr:last-child td{border-bottom:0}
+.st-t tr:hover td{background:var(--tint)}
+.st-meter{height:8px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:8px}
+.st-meter i{display:block;height:100%;border-radius:99px;background:var(--a);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.st-svg{display:block;margin-top:10px;overflow:visible} .st-svg text{fill:var(--muted);font-size:12px;font-family:inherit}
+.st-two{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media(max-width:760px){.st-two{grid-template-columns:1fr}}
+.st-more{margin-top:12px} .st-more summary{cursor:pointer;color:var(--a);font-size:.88rem;font-weight:600;list-style:none} .st-more summary::-webkit-details-marker{display:none}
+.st-more summary::after{content:" ›";display:inline-block;transition:transform .25s} .st-more[open] summary::after{transform:rotate(90deg)}
+</style>
 </head>
 <body>
 <a class="corner-brand" href="https://github.com/Knsravan/qpu-weather" target="_blank" rel="noopener" aria-label="QWR on GitHub (opens in a new tab)">
@@ -321,7 +341,6 @@
   <a class="pill" href="#gates" data-view="gates">Gates</a>
   <a class="pill" href="#fixes" data-view="fixes">Fixes</a>
   <a class="pill" href="#drift" data-view="drift">Drift</a>
-  <a class="pill" href="research.html">Research</a>
 </nav>
 
 <main>
@@ -609,12 +628,93 @@ function build() {
       $("div", { class: "g", style: "margin-top:0;justify-content:flex-start;gap:14px;font-size:.9rem" }, $("span", { style: "color:var(--ink)" }, "ours " + pct(q.g1)), $("span", {}, "IBM " + pct(q.g1_rep))))),
     $("p", { class: "note" }, "The “1q gate sequence” is the decay over 100 repeated gates on all qubits at once, so it also contains qubit decay and crosstalk. It is NOT comparable with IBM’s single-gate figure and is used only to rank qubits.")));
 
+  ["overview", "datasheet", "gates", "fixes", "drift"].forEach(v => cards.push(...studyPanes(v)));
   cards.push($("p", { class: "muted foot c12 rv", style: "grid-column:1/-1", "data-v": "all" },
     "Scores are the probability of the known-correct output; ± is the 95% range from shot noise alone (newer runs only). The GHZ score only counts all-0 / all-1 outcomes, so it catches bit flips but cannot tell whether the entanglement survived. Two-qubit gate errors used for choosing a chain come from a quick repeated-gate decay test (an estimate, not randomized benchmarking). One chip on one day: do not over-generalize."));
 
   app.replaceChildren(...cards);
   showView(currentView(), true);
   countUp(bigEl, ratio, v => v.toFixed(2) + "×", firstDraw ? 1300 : 600);
+}
+
+
+/* ---------- study-wide results (all runs), placed in the matching tab ---------- */
+let RS = null;
+function studyPanes(view) {
+  const R = RS; if (!R) return [];
+  const f = (x, n = 2) => x == null || isNaN(x) ? "—" : Number(x).toFixed(n);
+  const P = (v, title, lead, body) => { const s = $("section", { class: "pane rv c12 st", "data-v": v });
+    s.innerHTML = `<div class="st-eye">All runs</div><h2>${title}</h2>${lead ? `<p class="muted">${lead}</p>` : ""}${body}`; return s; };
+  const kv = items => `<div class="st-kv">${items.map(([v, l, c]) => `<div><b class="${c || ""}">${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  const tbl = (head, rows) => `<div class="st-scroll"><table class="st-t"><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
+  const wait = `<p class="note">Collected from the next run onward. This section fills in automatically.</p>`;
+  const bars = (items, max, W = 520) => { const h = 26; return `<svg viewBox="0 0 ${W} ${items.length * h + 6}" width="100%" class="st-svg">${items.map((it, i) => { const y = 4 + i * h, w = Math.max(0, it[1]) / max * (W - 210);
+    return `<text x="0" y="${y + 17}">${it[0]}</text><rect x="170" y="${y + 5}" width="${w}" height="${h - 10}" rx="5" fill="${it[2] || "var(--a)"}"/><text x="${176 + w}" y="${y + 17}">${f(it[1])}</text>`; }).join("")}</svg>`; };
+  const out = [];
+  if (view === "overview") {
+    const Pr = R.protocol || [], full = Pr.filter(p => p.vendor && p.counts).length, ts = Pr.map(p => Date.parse(p.t));
+    const days = ts.length ? Math.round((Math.max(...ts) - Math.min(...ts)) / 864e5) : 0;
+    out.push(P("overview", "How much data the study has", "Complete runs contain every part of the protocol. The target is 15 on one chip.",
+      kv([[full, "complete runs"], [Pr.length, "runs in total"], [days, "days covered"]]) +
+      `<div class="st-meter"><i style="width:${Math.min(100, full / 15 * 100)}%"></i></div><p class="note">${full >= 15 ? "Target reached." : (15 - full) + " more complete runs to reach 15."}</p>`));
+    const pr = (R.paired || []).filter(p => !p.identical_chain); let w = 0, l = 0, t = 0;
+    const lo = -0.1, hi = 0.06, X = v => 200 + (v - lo) / (hi - lo) * 500;
+    const rows = pr.map((p, i) => { const y = 22 + i * 28, c = p.d_vendor_raw_ci, col = c[0] > 0 ? "var(--good)" : c[1] < 0 ? "var(--bad)" : "var(--muted)"; c[0] > 0 ? w++ : c[1] < 0 ? l++ : t++;
+      return `<text x="0" y="${y + 4}">run ${p.run} · ${p.bench}</text><line x1="${X(c[0])}" x2="${X(c[1])}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="4" stroke-linecap="round"/><circle cx="${X(p.d_vendor_raw)}" cy="${y}" r="5.5" fill="${col}"/>`; }).join("");
+    const H = 30 + pr.length * 28;
+    out.push(P("overview", "Is our chain better than the one IBM's numbers pick?", "Difference in raw score, ours minus IBM-guided, measured in the same job. Right of the line means ours was better; a bar that crosses it is a tie.",
+      kv([[w, "ours better", "ok"], [l, "IBM-guided better", "no"], [t, "tie"], [(R.paired || []).filter(p => p.identical_chain).length, "same chain chosen"]]) +
+      `<svg viewBox="0 0 720 ${H + 16}" width="100%" class="st-svg">${rows}<line x1="${X(0)}" x2="${X(0)}" y1="6" y2="${H}" stroke="var(--ink)" stroke-opacity=".45"/>${[-0.1, -0.05, 0, 0.05].map(v => `<text x="${X(v) - 12}" y="${H + 14}">${v}</text>`).join("")}</svg>`));
+    const BL = R.baselines || [];
+    out.push(P("overview", "Against random chains and Qiskit's own choice", "Raw score at normal noise. Random: five valid chains drawn at random each run. Qiskit: the chain its noise-aware layout picks.",
+      BL.length ? tbl(["Run", "Chip", "Circuit", "Ours", "IBM-guided", "Qiskit", "Random (median)", "Ours beats random"], BL.map(b => `<tr><td>${b.run}</td><td>${b.backend.replace("ibm_", "")}</td><td>${b.bench}</td><td><b>${f(b.best, 3)}</b></td><td>${f(b.vendor, 3)}</td><td>${f(b.qiskit, 3)}</td><td>${f(b.random_median, 3)}</td><td>${b.best_beats_random} / ${b.n_random}</td></tr>`)) : wait));
+    const ab = (R.predictive || {}).ablation || {}, se = R.sensitivity || {};
+    out.push(P("overview", "Which parts of the chain score matter?", "Left: how well the score predicts the real error when one part is removed (higher is better). Right: how many different chains win as the weights change, per run.",
+      `<div class="st-two"><div>${bars(Object.entries(ab).map(([k, v]) => [k, v, k.startsWith("full") ? "var(--warn)" : "var(--a)"]), 0.7)}</div><div>${bars(Object.keys(se).map(k => ["run " + k, se[k].distinct_picks]), 15)}</div></div>`));
+  }
+  if (view === "datasheet") {
+    out.push(P("datasheet", "Datasheet agreement in every run", "Median measured ÷ IBM readout error, rank agreement, and how many of the 156 qubits differ significantly (3-SE rule / false-discovery control / Bonferroni).",
+      tbl(["Run", "Chip", "Readout ratio (IQR)", "Rank ρ", "Flagged 3SE / BH / Bonf.", "Sequence ratio", "CZ decay ratio"],
+        (R.agreement || []).map(a => `<tr><td>${a.id}</td><td>${a.backend.replace("ibm_", "")}</td><td>${f(a.ro_ratio)} (${f(a.ro_iqr[0])}–${f(a.ro_iqr[1])})</td><td>${f(a.ro_rho)}</td><td>${a.gt3se} / ${a.bh} / ${a.bonf}</td><td>${f(a.seq_ratio, 1)}×</td><td>${a.cz_ratio ? f(a.cz_ratio) + "×" : "—"}</td></tr>`))));
+  }
+  if (view === "gates") {
+    const rb = R.rb || {};
+    if (rb["1q"]) out.push(P("gates", "Randomized benchmarking against IBM, all runs", "Error measured by randomized benchmarking ÷ IBM's published value. The quick decay test is shown for comparison; it also counts idle decay and crosstalk.",
+      tbl(["", "RB ÷ IBM", "Decay test ÷ IBM", "Qubits / couplings"], ["1q", "2q"].map(k => `<tr><td>${k === "1q" ? "Single-qubit" : "Two-qubit"}</td><td><b>${f(rb[k].rb_over_rep)}×</b></td><td>${f(rb[k].decay_over_rep, 1)}×</td><td>${rb[k].n}</td></tr>`))));
+    const DC = R.decay_curves || {}, TM = R.timing || [];
+    out.push(P("gates", "Is the decay a single exponential?", "Gates repeated 20–200 times (X) and 10–40 times (CZ), fitted as A·p<sup>K</sup>. A close to 1, and a curve that agrees with the one-point test, means the quick test was fine.",
+      DC.q1 && DC.q1.n ? kv([[f(DC.q1.median_A), "A, single-qubit"], [f(DC.q2.median_A), "A, two-qubit"], [f(DC.q2.median_curve_over_single) + "×", "CZ curve ÷ one-point test"],
+        ...(TM.length ? [[f(TM.reduce((a, x) => a + x.vendor_age_h, 0) / TM.length, 1) + " h", "average age of IBM's calibration"]] : [])]) : wait));
+  }
+  if (view === "fixes") {
+    const Z = R.zne || []; let acc = 0, old = 0;
+    const zr = Z.map(z => { const c = [z.monotone, z.slope_t <= -3, z.a_ro_unclipped <= 1, Math.abs(z.gap_lin_exp || 0) <= 0.01], ok = c.every(Boolean); if (ok) acc++; if (z.slope < 0) old++;
+      return `<tr><td>${z.run}</td><td>${z.layout}</td><td>${z.bench}</td><td>${z.raw.map(v => f(v, 3)).join(", ")}</td>${c.map(b => `<td class="${b ? "ok" : "no"}">${b ? "✓" : "✗"}</td>`).join("")}<td>${f(z.a_unclipped, 3)}</td><td class="${ok ? "ok" : "no"}">${ok ? "accept" : "refuse"}</td></tr>`; });
+    out.push(P("fixes", "Can each extrapolation be trusted?", "Z1 the score falls at every noise step · Z2 the slope is clearly negative · Z3 the readout+ZNE estimate stays ≤ 1 before clipping · Z4 straight-line and exponential fits agree within 0.01.",
+      kv([[Z.length, "extrapolations"], [old, "pass the old slope-only test"], [acc, "pass all four checks", "ok"]]) +
+      `<details class="st-more"><summary>Show every case</summary>${tbl(["Run", "Chain", "Circuit", "Raw at λ = 1, 3, 5", "Z1", "Z2", "Z3", "Z4", "Estimate", "Verdict"], zr)}</details>`));
+    const FZ = R.zne_fit || {}, L7 = R.lambda7_summary;
+    out.push(P("fixes", "Does a straight line really fit?", "Left: how far the three points sit from the line, compared with shot noise. Right: the line fitted at λ = 1, 3, 5 is used to predict a measured λ = 7 point it never saw.",
+      `<div class="st-two"><div>${FZ.n ? kv([[f(FZ.rmse_median * 100, 2) + "%", "median miss"], [`${FZ.rejected_p05_bh} / ${FZ.n}`, "lines rejected"], [`${FZ.concave} / ${FZ.convex}`, "bend down / up"]]) : wait}</div>
+       <div>${L7 ? kv([[f(L7.mae * 100, 1) + "%", "average miss at λ = 7"], [`${L7.above_line} / ${L7.n}`, "above the line"]]) : wait}</div></div>`));
+    const E = R.equal_budget || [], k1 = E.filter(e => e.rzne_full_ci && e.readout_ci && e.rzne_full_ci[0] > e.readout_ci[1]).length, k2 = E.filter(e => e.rzne_eq_ci && e.readout_ci && e.rzne_eq_ci[0] > e.readout_ci[1]).length;
+    out.push(P("fixes", "Is ZNE worth its extra shots?", "ZNE runs the circuit at three noise levels. With the same total shots as a plain run, is readout+ZNE still clearly ahead of readout correction alone?",
+      kv([[`${k1} / ${E.length}`, "clearly ahead with 3× the shots"], [`${k2} / ${E.length}`, "clearly ahead at equal shots"], [`${(R.rzne_best || {}).best} / ${(R.rzne_best || {}).total}`, "cases where readout+ZNE scored highest"]])));
+    const VA = R.variants || {}, vk = Object.keys(VA);
+    out.push(P("fixes", "Wider, deeper and other random circuits", "GHZ on 3 and 7 qubits; mirror circuits at depth 6 and 12 and with two more random seeds. Mean raw score.",
+      vk.length ? tbl(["Chain · circuit", "Mean raw score", "Runs"], vk.map(k => `<tr><td>${k.replace("best", "ours").replace("vendor", "IBM-guided").replace("/", " · ")}</td><td>${f(VA[k].mean, 3)}</td><td>${VA[k].n}</td></tr>`)) : wait));
+  }
+  if (view === "drift") {
+    const S = R.stability || [], X = d => 40 + (Math.log10(Math.max(d, 0.003)) + 2.6) / (Math.log10(30) + 2.6) * 640, Y = v => 220 - v * 200;
+    const ser = [["ro", "our readout", "var(--a)"], ["ro_vendor", "IBM table", "var(--good)"], ["cz", "CZ decay", "var(--warn)"], ["seq", "X sequence", "var(--bad)"]];
+    let g = [0, .5, 1].map(v => `<line x1="40" x2="690" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="8" y="${Y(v) + 4}">${v}</text>`).join("");
+    g += [[0.01, "15 min"], [1, "1 day"], [10, "10 days"]].map(([d, lab]) => `<text x="${X(d) - 16}" y="244">${lab}</text>`).join("");
+    ser.forEach(([k, lab, c], j) => { S.forEach(s => { if (s[k] != null) g += `<circle cx="${X(s.lag_h / 24)}" cy="${Y(s[k])}" r="4" fill="${c}" opacity=".85"/>`; });
+      g += `<circle cx="${60 + j * 130}" cy="10" r="5" fill="${c}"/><text x="${70 + j * 130}" y="14">${lab}</text>`; });
+    out.push(P("drift", "How fast do the rankings go stale?", "Rank agreement of each qubit's value between two runs, against the time between them (1 = same order, 0 = no relation).",
+      `<svg viewBox="0 0 700 252" width="100%" class="st-svg">${g}</svg>`));
+  }
+  return out;
 }
 
 /* ---------- reveal, sheen, magnetic, lens, progress, theme ---------- */
@@ -724,6 +824,7 @@ addEventListener("resize", moveInd);
   try { hist = await (await fetch("data/history.json", { cache: "no-store" })).json(); }
   catch { app.replaceChildren($("div", { class: "pane c12 empty" }, "Could not load data/history.json")); return; }
   runs = hist.runs || [];
+  try { RS = await (await fetch("data/research.json", { cache: "no-store" })).json(); } catch { RS = null; }
   if (!runs.length) {
     app.replaceChildren($("div", { class: "pane c12 empty rv" },
       $("h2", {}, "No real quantum-computer runs yet"),
