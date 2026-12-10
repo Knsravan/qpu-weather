@@ -14,6 +14,7 @@ import numpy as np
 from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister
 
 from .backend import BackendHandle
+from .extensions import TWO_Q_REPEATS_CURVE, X_REPEATS_CURVE
 from .runner import CREG, run_counts, transpile_with_layout
 from .twoq import (
     TWO_Q_REPEATS,
@@ -21,10 +22,29 @@ from .twoq import (
     edge_gate_map,
     edge_layers,
     layer_circuits,
+    p_both_zero_corrected,
     plus_baseline,
 )
 
 X_REPEATS = 100  # even -> identity in theory
+
+
+def _xrep(n: int, repeats: int):
+    qc = QuantumCircuit(QuantumRegister(n, "q"), ClassicalRegister(n, CREG))
+    for _ in range(repeats):
+        qc.x(range(n))
+        qc.barrier()
+    qc.measure(range(n), range(n))
+    return qc
+
+
+def vendor_calibration_time(backend):
+    """When IBM last updated the published properties (ISO string), if the backend says."""
+    try:
+        t = backend.properties().last_update_date
+        return t.isoformat() if t is not None else None
+    except Exception:
+        return None
 
 
 def _circuits(n: int):
@@ -77,22 +97,30 @@ def _reported(target, n: int):
     return ro, g1
 
 
-def run_calibration(handle: BackendHandle, shots: int = 2000) -> dict:
+def run_calibration(handle: BackendHandle, shots: int = 2000, curves: bool = True, timing: list | None = None) -> dict:
     target = handle.target_backend.target
     n = handle.target_backend.num_qubits
     gate, edge_map = edge_gate_map(target)
     layers = edge_layers(edge_map)
     directed = {e: v[1] for e, v in edge_map.items()}
-    circs = transpile_with_layout(
+    logical = (
         _circuits(n)
         + [plus_baseline(n)]
         + layer_circuits(n, layers, gate, directed, basis="z")
-        + layer_circuits(n, layers, gate, directed, basis="x"),
-        handle.target_backend,
-        list(range(n)),
-        optimization_level=0,
+        + layer_circuits(n, layers, gate, directed, basis="x")
     )
-    counts_list, job_id = run_counts(handle.backend, circs, shots, handle.simulated)
+    base_len = len(logical)
+    x_curve = X_REPEATS_CURVE if curves else ()
+    k_curve = TWO_Q_REPEATS_CURVE if curves else ()
+    logical += [_xrep(n, r) for r in x_curve]
+    for k in k_curve:
+        logical += layer_circuits(n, layers, gate, directed, repeats=k, basis="z")
+        logical += layer_circuits(n, layers, gate, directed, repeats=k, basis="x")
+    vendor_time = vendor_calibration_time(handle.backend)
+    circs = transpile_with_layout(logical, handle.target_backend, list(range(n)), optimization_level=0)
+    counts_list, job_id = run_counts(handle.backend, circs, shots, handle.simulated, timing)
+    extra = counts_list[base_len:]
+    counts_list = counts_list[:base_len]
     p1_prep0 = _p_one(counts_list[0], n)  # P(read 1 | prepared 0)
     p1_prep1 = _p_one(counts_list[1], n)  # P(read 1 | prepared 1)
     p0_after_x = 1 - _p_one(counts_list[2], n)  # P(read 0 after X^N)
@@ -130,7 +158,39 @@ def run_calibration(handle: BackendHandle, shots: int = 2000) -> dict:
         {e: v[0] for e, v in edge_map.items()},
         readout={q: (float(p01[q]), float(p10[q])) for q in range(n)},
     )
+    # decay curves: survival ratio at several repeat counts (fitted later in research.py)
+    if x_curve:
+        x_counts = {X_REPEATS: counts_list[2], **{r: c for r, c in zip(x_curve, extra[: len(x_curve)])}}
+        for q in qubits:
+            q["x_survival"] = {}
+        for r, c in sorted(x_counts.items()):
+            surv = (1 - _p_one(c, n)) / np.where(base_surv > 0, base_surv, 1)
+            for q in qubits:
+                q["x_survival"][str(r)] = float(surv[q["qubit"]])
+    if k_curve:
+        pos = len(x_curve)
+        ro = {q: (float(p01[q]), float(p10[q])) for q in range(n)}
+        by_edge = {(e["a"], e["b"]): e for e in edges}
+        for e in edges:
+            e["survival_z"], e["survival_x"] = {}, {}
+        z_base, x_base = counts_list[0], counts_list[3]
+        groups = {TWO_Q_REPEATS: (counts_list[4 : 4 + len(layers)], counts_list[4 + len(layers) :])}
+        for k in k_curve:
+            zc = extra[pos : pos + len(layers)]
+            xc = extra[pos + len(layers) : pos + 2 * len(layers)]
+            pos += 2 * len(layers)
+            groups[k] = (zc, xc)
+        for k, (zc, xc) in sorted(groups.items()):
+            for members, zl, xl in zip(layers, zc, xc):
+                for a, b in members:
+                    e = by_edge[(a, b)]
+                    for key, cl, bl in (("survival_z", zl, z_base), ("survival_x", xl, x_base)):
+                        base = p_both_zero_corrected(bl, n, a, b, ro)
+                        e[key][str(k)] = float(p_both_zero_corrected(cl, n, a, b, ro) / base) if base > 0 else None
     return {
+        "vendor_properties_updated_utc": vendor_time,
+        "x_repeats_curve": [X_REPEATS, *x_curve],
+        "two_q_repeats_curve": [TWO_Q_REPEATS, *k_curve],
         "qubits": qubits,
         "edges": edges,
         "two_q_gate": gate,

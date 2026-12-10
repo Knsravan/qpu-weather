@@ -16,7 +16,8 @@ def cmd_run(args) -> int:
     handle = get_backend(args.backend, simulate=args.simulate)
     print(f"backend: {handle.name} (simulated={handle.simulated})")
     result = run_experiment(
-        handle, shots=args.shots, cal_shots=args.cal_shots, chain_len=args.chain_len
+        handle, shots=args.shots, cal_shots=args.cal_shots, chain_len=args.chain_len,
+        extended=not args.core_only,
     )
     sub = "simulated" if handle.simulated else "runs"
     out_dir = Path(args.data_dir) / sub
@@ -54,6 +55,8 @@ def main(argv=None) -> int:
     r.add_argument("--cal-shots", type=int, default=2000)
     r.add_argument("--chain-len", type=int, default=5)
     r.add_argument("--data-dir", default="data")
+    r.add_argument("--core-only", action="store_true",
+                   help="skip the schema-4 extensions (baselines, variants, decay curves, lambda=7)")
     r.set_defaults(fn=cmd_run)
 
     a = sp.add_parser("aggregate", help="build docs/data/history.json for the dashboard")

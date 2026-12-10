@@ -56,11 +56,25 @@ def translate_only(circuits, backend):
     return pm.run(circuits)
 
 
-def run_counts(backend, circuits: list[QuantumCircuit], shots, simulated: bool):
+def _job_timing(job) -> dict:
+    """When the job was created / started / finished on IBM, and the QPU seconds billed."""
+    out = {"job_id": job.job_id()}
+    try:
+        m = job.metrics() or {}
+        ts = m.get("timestamps", {}) or {}
+        out.update({k: ts.get(k) for k in ("created", "running", "finished")})
+        out["quantum_seconds"] = (m.get("usage") or {}).get("quantum_seconds")
+    except Exception:
+        pass
+    return out
+
+
+def run_counts(backend, circuits: list[QuantumCircuit], shots, simulated: bool, timing: list | None = None):
     """Execute already-transpiled circuits. Returns (one counts dict per circuit, job id).
 
     `shots` is one number for every circuit, or a list with one number per circuit.
     Bitstring convention (Qiskit): classical bit 0 is the RIGHTMOST character.
+    If `timing` is a list, one timing record per submitted job is appended to it.
     """
     per = list(shots) if isinstance(shots, (list, tuple)) else [shots] * len(circuits)
     if len(per) != len(circuits):
@@ -90,4 +104,6 @@ def run_counts(backend, circuits: list[QuantumCircuit], shots, simulated: bool):
         for k, i in enumerate(idx):
             counts[i] = getattr(result[k].data, CREG).get_counts()
         job_ids.append(job.job_id())
+        if timing is not None:
+            timing.append(_job_timing(job))
     return counts, ",".join(job_ids)

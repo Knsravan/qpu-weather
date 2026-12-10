@@ -7,6 +7,7 @@ import datetime as dt
 import numpy as np
 
 from . import mitigation as mit
+from . import extensions as ext
 from . import rb as rbm
 from .backend import BackendHandle
 from .benchmarks import BENCHMARKS, PARITY_PHASES, ghz_fidelity, ghz_parity, parity
@@ -139,12 +140,14 @@ def run_experiment(
     cal_shots: int = 2000,
     chain_len: int = 5,
     benchmarks: tuple[str, ...] = ("ghz", "mirror"),
+    extended: bool = True,
 ) -> dict:
     started = dt.datetime.now(dt.timezone.utc)
     target = handle.target_backend.target
+    timing: list = []
 
     # 1. independent health check of every qubit
-    cal = run_calibration(handle, cal_shots)
+    cal = run_calibration(handle, cal_shots, curves=extended, timing=timing)
     summary = summarize_vs_reported(cal)
 
     # 2. choose qubit chains: a naive baseline, the vendor's pick, and ours by MEASURED error
@@ -162,6 +165,20 @@ def run_experiment(
         ),
         "best": best_chain(edges, chain_len, q_cost, edges),
     }
+    random_layouts: dict = {}
+    chains7: dict = {}
+    if extended:
+        # what Qiskit's own noise-aware layout picks: the method most users actually rely on
+        qk = ext.qiskit_chain(handle.target_backend, chain_len)
+        if qk and ext.is_path(qk, edges):
+            layouts["qiskit"] = qk
+        for i, c in enumerate(ext.random_chains(edges, chain_len, seed=int(started.strftime("%Y%m%d%H")))):
+            random_layouts[f"random{i}"] = c
+        vendor_q = reported_qubit_cost(cal["qubits"])
+        chains7 = {
+            "best": ext.longest_chain(edges, 7, q_cost, edges),
+            "vendor": ext.longest_chain(vendor_edges, 7, vendor_q, vendor_edges),
+        }
 
     # 3. build all benchmark circuits (transpile first, fold afterwards), run in ONE job
     plan = []  # (layout_name, bench_name, factor, ideal)
@@ -170,10 +187,25 @@ def run_experiment(
         for bname in benchmarks:
             qc, ideal = BENCHMARKS[bname](chain_len)
             isa = transpile_with_layout(qc, handle.target_backend, chain, optimization_level=1)
-            for f in FACTORS:
+            for f in FACTORS + ((ext.EXTRA_FACTOR,) if extended else ()):
                 circuits.append(translate_only(mit.fold_global(isa, f), handle.target_backend))
                 plan.append((lname, bname, f, ideal))
     shot_list = [shots] * len(circuits)
+
+    # 3a. one-shot extras at lambda = 1: random baseline chains, other widths, depths and seeds
+    extras_plan = []
+    if extended:
+        for lname, chain in random_layouts.items():
+            for bname in benchmarks:
+                qc, ideal = BENCHMARKS[bname](chain_len)
+                extras_plan.append((lname, bname, qc, ideal, chain))
+        core = {k: layouts[k] for k in ("best", "vendor")}
+        for lname, bname, qc, ideal, chain in ext.variant_circuits(chain_len, core, chains7):
+            extras_plan.append((lname, bname, qc, ideal, chain))
+        for lname, bname, qc, ideal, chain in extras_plan:
+            circuits.append(transpile_with_layout(qc, handle.target_backend, chain, optimization_level=1))
+            plan.append((lname, "extra:" + bname, 1, ideal))
+            shot_list.append(shots)
 
     # 3b. entanglement check: four parity circuits per chain (half the shots each)
     parity_shots = max(1, shots // 2)
@@ -193,13 +225,17 @@ def run_experiment(
             plan.append((lname, "rb", i, None))
             shot_list.append(rbm.RB_SHOTS)
 
-    counts_list, job_id = run_counts(handle.backend, circuits, shot_list, handle.simulated)
+    counts_list, job_id = run_counts(handle.backend, circuits, shot_list, handle.simulated, timing)
 
     # 4. score every method
     grouped: dict = {}
     parity_counts: dict = {}
     rb_counts: dict = {}
+    extra_counts: list = []
     for (lname, bname, f, ideal), counts in zip(plan, counts_list):
+        if bname.startswith("extra:"):
+            extra_counts.append(counts)
+            continue
         if bname == "parity":
             parity_counts.setdefault(lname, {})[f] = counts
             continue
@@ -221,7 +257,23 @@ def run_experiment(
             for m in METHODS
         }
         entry["counts_by_factor"] = {str(f): c for f, c in sorted(g["counts"].items())}
+        if ext.EXTRA_FACTOR in g["counts"]:
+            m = _readout_matrices(cal, layouts[lname])
+            n = len(m)
+            p7 = mit.counts_to_probs(g["counts"][ext.EXTRA_FACTOR], n)
+            raw_bf = {**scores["raw_by_factor"], str(ext.EXTRA_FACTOR): mit.mass_on(p7, g["ideal"], n)}
+            ro_bf = {**scores["readout_by_factor"],
+                     str(ext.EXTRA_FACTOR): mit.mass_on(mit.apply_readout_mitigation(p7, m), g["ideal"], n)}
+            entry["lambda7_check"] = ext.lambda7_check(raw_bf, ro_bf)
         results.append(entry)
+
+    extras = []
+    for (lname, bname, qc, ideal, chain), counts in zip(extras_plan, extra_counts):
+        by_q = {q["qubit"]: q for q in cal["qubits"]}
+        m = [mit.confusion_matrix(by_q[p]["p01"], by_q[p]["p10"]) for p in chain]
+        extras.append({"layout": lname, "benchmark": bname, "chain": chain,
+                       "kind": "random_baseline" if lname.startswith("random") else "variant",
+                       "scores": ext.single_score(counts, ideal, m), "counts": counts})
 
     ent = {}
     if "ghz" in benchmarks:
@@ -237,8 +289,11 @@ def run_experiment(
         rb_out[lname] = rbm.analyse(cl, rb_plan, layouts[lname], per_pulse, per_2q, rep_1q, rep_2q)
 
     return {
-        "schema": 3,
+        "schema": 4 if extended else 3,
         "timestamp_utc": started.isoformat(timespec="seconds"),
+        "finished_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "vendor_properties_updated_utc": cal.get("vendor_properties_updated_utc"),
+        "jobs": timing,
         "backend": handle.name,
         "simulated": handle.simulated,
         "shots": shots,
@@ -249,6 +304,9 @@ def run_experiment(
             k: {"chain": v, "cost": chain_cost(v, q_cost, edges)} for k, v in layouts.items()
         },
         "results": results,
+        "extras": extras,
+        "random_layouts": random_layouts,
+        "layouts7": chains7,
         "entanglement": ent,
         "rb": rb_out,
         "benchmark_job_id": job_id,
@@ -264,5 +322,10 @@ def run_experiment(
         "per Clifford by the average gate count per Clifford (approximate). equal_budget: ZNE "
         "intervals when it gets a third of the shots per noise level, i.e. the same total as raw. "
         "Two-qubit gate errors used for chain selection are measured by repeated-gate decay "
-        "(includes crosstalk from parallel edges); vendor values are only a fallback.",
+        "(includes crosstalk from parallel edges); vendor values are only a fallback. "
+        "Schema 4 adds: layout 'qiskit' (Qiskit level-3 layout), 'extras' (lambda = 1 scores for "
+        "random valid chains, GHZ on 3 and 7 qubits, mirror depth 6/12 and two extra seeds), "
+        "lambda7_check (the line fitted at 1, 3, 5 against a measured lambda = 7 point; not used "
+        "in any reported score), decay curves at several repeat counts, vendor calibration time "
+        "and per-job timing.",
     }
