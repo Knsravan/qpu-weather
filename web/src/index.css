@@ -109,3 +109,7 @@ a { color: inherit; }
 /* a band that fades the page out under the floating controls */
 .topfade { position: fixed; inset: 0 0 auto 0; height: 92px; z-index: 29; pointer-events: none;
   background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 35%, transparent 100%); }
+
+/* the run list scrolls without a visible scrollbar */
+[role="listbox"] { scrollbar-width: none; }
+[role="listbox"]::-webkit-scrollbar { display: none; }

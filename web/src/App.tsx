@@ -28,7 +28,13 @@ function useTheme() {
     document.documentElement.classList.toggle('dark', dark)
     try { localStorage.setItem('qwr-theme', dark ? 'dark' : 'light') } catch { /* storage blocked */ }
   }, [dark])
-  return [dark, setDark] as const
+  // The glass samples the page's colours when it mounts, so remount it once the new theme has settled.
+  const [glassKey, setGlassKey] = useState(String(dark))
+  useEffect(() => {
+    const t = setTimeout(() => setGlassKey(String(dark)), 560)
+    return () => clearTimeout(t)
+  }, [dark])
+  return [dark, setDark, glassKey] as const
 }
 
 /** Fine grid on the page's own colour, fading out from the middle: something for clear glass to bend. */
@@ -42,7 +48,7 @@ export default function App() {
   const [error, setError] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [view, setView] = useState<View>(viewFromHash)
-  const [dark, setDark] = useTheme()
+  const [dark, setDark, glassKey] = useTheme()
 
   useEffect(() => {
     loadAll().then(({ runs, research }) => {
@@ -81,7 +87,7 @@ export default function App() {
       <Backdrop />
       <div aria-hidden className="topfade" />
       <header className="topbar">
-        <GlassButton asChild size="lg" className="w-12 !px-0" aria-label="Source on GitHub">
+        <GlassButton key={"logo" + glassKey} asChild size="lg" className="w-12 !px-0" aria-label="Source on GitHub">
           <a href="https://github.com/Knsravan/qpu-weather" target="_blank" rel="noreferrer">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
               <circle cx="12" cy="12" r="2.2" fill="currentColor" />
@@ -91,7 +97,7 @@ export default function App() {
             </svg>
           </a>
         </GlassButton>
-        <GlassTabs aria-label="Section" size="lg" value={view} onValueChange={go} options={VIEWS.map((v) => ({ ...v }))} />
+        <GlassTabs key={"tabs" + glassKey} aria-label="Section" size="lg" value={view} onValueChange={go} options={VIEWS.map((v) => ({ ...v }))} />
         <Switch label={dark ? "Dark" : "Light"} labelSide="left" theme={dark ? "dark" : "light"} checked={dark} onChange={setDark} size="sm" />
       </header>
 
@@ -101,10 +107,10 @@ export default function App() {
           <p>An independent, regularly repeated check of real IBM quantum computers: how they actually behave, and which fixes help most.</p>
           {runs && run && (
             <div className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4">
-              <GlassSelect label="Run" options={options} value={sel} onValueChange={pickRun} className="w-[22rem] max-w-full" />
+              <GlassSelect key={"sel" + glassKey} label="Run" options={options} value={sel} onValueChange={pickRun} className="w-[22rem] max-w-full" />
               <div className="flex h-12 items-center gap-3 text-[0.9rem] text-[var(--muted)]">
                 <span className="relative">
-                  <GlassBadge className="bg-emerald-600">Live</GlassBadge>
+                  <GlassBadge key={"badge" + glassKey} className="bg-emerald-600">Live</GlassBadge>
                 </span>
                 <span>{runs.length} real runs · {new Set(runs.map((r) => r.backend)).size} chips</span>
               </div>
