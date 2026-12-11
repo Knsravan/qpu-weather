@@ -13,7 +13,8 @@
   --grid: rgba(255,255,255,.07);
   color-scheme: dark;
 }
-html { background: var(--bg); }
+html { background: var(--bg); overflow-x: clip; }
+body { overflow-x: clip; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
